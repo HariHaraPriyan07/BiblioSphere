@@ -1,7 +1,7 @@
 import { motion, AnimatePresence } from 'framer-motion';
 import { PlayIcon, PlusIcon, ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/24/solid';
 import { useState, useEffect } from 'react';
-import { BookData } from '../services/googleBooksApi';
+import { BookData } from '../services/booksApi';
 
 interface FeaturedCarouselProps {
   featuredBooks: BookData[];

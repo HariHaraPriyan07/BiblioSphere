@@ -2,7 +2,7 @@ import { motion } from 'framer-motion';
 import { HeartIcon, StarIcon } from '@heroicons/react/24/outline';
 import { HeartIcon as HeartIconSolid } from '@heroicons/react/24/solid';
 import { useAuth } from '../hooks/useAuth';
-import { BookData } from '../services/googleBooksApi';
+import { BookData } from '../services/booksApi';
 
 interface BookCardProps {
   book: BookData;

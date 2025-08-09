@@ -1,29 +1,39 @@
-const API_KEY = 'AIzaSyAFMbKr-sOOxRLKf-Kx4--Ct0f1CcdYbs0';
+// Google Books API Integration with TypeScript
+// Secure, cached, rate-limited implementation
+
+const API_KEY = import.meta.env.VITE_GOOGLE_BOOKS_API_KEY;
 const BASE_URL = 'https://www.googleapis.com/books/v1/volumes';
 
-// Simple in-memory cache
-const cache = new Map<string, { data: any; timestamp: number }>();
+// Simple in-memory cache with expiration
+interface CacheEntry {
+  data: any;
+  timestamp: number;
+}
+
+const cache = new Map<string, CacheEntry>();
 const CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
 
 // Rate limiting
 let lastRequestTime = 0;
-const MIN_REQUEST_INTERVAL = 500; // 500ms between requests to avoid rate limits
+const MIN_REQUEST_INTERVAL = 1000; // 1000ms between requests
 
-const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+// Utility functions
+const delay = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));
 
-const getCachedData = (key: string) => {
+const getCachedData = (key: string): any | null => {
   const cached = cache.get(key);
   if (cached && Date.now() - cached.timestamp < CACHE_DURATION) {
     return cached.data;
   }
+  cache.delete(key); // Clean up expired entries
   return null;
 };
 
-const setCachedData = (key: string, data: any) => {
+const setCachedData = (key: string, data: any): void => {
   cache.set(key, { data, timestamp: Date.now() });
 };
 
-const makeRateLimitedRequest = async (url: string) => {
+const makeRateLimitedRequest = async (url: string): Promise<Response> => {
   const now = Date.now();
   const timeSinceLastRequest = now - lastRequestTime;
   
@@ -50,6 +60,11 @@ const makeRateLimitedRequest = async (url: string) => {
           retryDelay *= 2; // Exponential backoff
           continue;
         }
+        throw new Error('Rate limit exceeded after retries');
+      }
+      
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
       }
       
       return response;
@@ -68,6 +83,7 @@ const makeRateLimitedRequest = async (url: string) => {
   throw new Error('Max retries exceeded');
 };
 
+// TypeScript interfaces
 export interface GoogleBook {
   id: string;
   volumeInfo: {
@@ -111,6 +127,58 @@ export interface BookData {
   webReaderLink?: string;
 }
 
+// Helper function to get highest resolution image
+export const getHighestResolutionImage = (imageLinks?: GoogleBook['volumeInfo']['imageLinks']): string => {
+  const fallbackImage = 'https://images.pexels.com/photos/1029141/pexels-photo-1029141.jpeg?auto=compress&cs=tinysrgb&w=400';
+  
+  if (!imageLinks) {
+    return fallbackImage;
+  }
+
+  // Priority order: extraLarge > large > medium > small > thumbnail > smallThumbnail
+  const imageUrl = imageLinks.extraLarge ||
+                   imageLinks.large ||
+                   imageLinks.medium ||
+                   imageLinks.small ||
+                   imageLinks.thumbnail ||
+                   imageLinks.smallThumbnail;
+
+  if (!imageUrl) {
+    return fallbackImage;
+  }
+
+  // Convert HTTP to HTTPS for security
+  let secureUrl = imageUrl.replace('http:', 'https:');
+
+  // Enhance resolution by replacing zoom=1 with zoom=2 if present
+  if (secureUrl.includes('zoom=1')) {
+    secureUrl = secureUrl.replace('zoom=1', 'zoom=2');
+  }
+
+  return secureUrl;
+};
+
+// Transform Google Book to clean BookData format
+export const transformGoogleBook = (googleBook: GoogleBook): BookData => {
+  const { volumeInfo } = googleBook;
+  
+  return {
+    id: googleBook.id,
+    title: volumeInfo.title || 'Unknown Title',
+    author: volumeInfo.authors?.join(', ') || 'Unknown Author',
+    image: getHighestResolutionImage(volumeInfo.imageLinks),
+    rating: volumeInfo.averageRating || (Math.random() * 2 + 3.5), // Fallback: 3.5-5.5
+    category: volumeInfo.categories?.[0] || 'General',
+    description: volumeInfo.description || 'No description available.',
+    publishYear: volumeInfo.publishedDate ? new Date(volumeInfo.publishedDate).getFullYear() : undefined,
+    pageCount: volumeInfo.pageCount,
+    language: volumeInfo.language,
+    previewLink: volumeInfo.previewLink,
+    webReaderLink: googleBook.accessInfo?.webReaderLink
+  };
+};
+
+// Predefined categories for fetchBooksByCategories
 const CATEGORIES = [
   'fiction',
   'science fiction',
@@ -124,53 +192,14 @@ const CATEGORIES = [
   'health'
 ];
 
-const getHighestResolutionImage = (imageLinks?: GoogleBook['volumeInfo']['imageLinks']): string => {
-  if (!imageLinks) {
-    return 'https://images.pexels.com/photos/1029141/pexels-photo-1029141.jpeg?auto=compress&cs=tinysrgb&w=400';
-  }
-
-  // Priority order: extraLarge > large > medium > small > thumbnail
-  const imageUrl = imageLinks.extraLarge ||
-                   imageLinks.large ||
-                   imageLinks.medium ||
-                   imageLinks.small ||
-                   imageLinks.thumbnail;
-
-  if (!imageUrl) {
-    return 'https://images.pexels.com/photos/1029141/pexels-photo-1029141.jpeg?auto=compress&cs=tinysrgb&w=400';
-  }
-
-  // Convert HTTP to HTTPS for security
-  let adjustedUrl = imageUrl.replace('http:', 'https:');
-
-  // Enhance resolution by replacing zoom=1 with zoom=2 if present
-  if (adjustedUrl.includes('zoom=1')) {
-    adjustedUrl = adjustedUrl.replace('zoom=1', 'zoom=2');
-  }
-
-  return adjustedUrl;
-};
-
-export const transformGoogleBook = (googleBook: GoogleBook): BookData => {
-  const { volumeInfo } = googleBook;
-  
-  return {
-    id: googleBook.id,
-    title: volumeInfo.title || 'Unknown Title',
-    author: volumeInfo.authors?.join(', ') || 'Unknown Author',
-    image: getHighestResolutionImage(volumeInfo.imageLinks),
-    rating: volumeInfo.averageRating || Math.floor(Math.random() * 2) + 3.5, // Fallback rating
-    category: volumeInfo.categories?.[0] || 'General',
-    description: volumeInfo.description || 'No description available.',
-    publishYear: volumeInfo.publishedDate ? new Date(volumeInfo.publishedDate).getFullYear() : undefined,
-    pageCount: volumeInfo.pageCount,
-    language: volumeInfo.language,
-    previewLink: volumeInfo.previewLink,
-    webReaderLink: googleBook.accessInfo?.webReaderLink
-  };
-};
+// API Functions
 
 export const fetchBooksByCategory = async (category: string, maxResults: number = 20): Promise<BookData[]> => {
+  if (!API_KEY) {
+    console.error('Google Books API key not found. Please check your .env file.');
+    return [];
+  }
+
   const cacheKey = `category-${category}-${maxResults}`;
   const cached = getCachedData(cacheKey);
   if (cached) {
@@ -178,14 +207,8 @@ export const fetchBooksByCategory = async (category: string, maxResults: number 
   }
 
   try {
-    const response = await makeRateLimitedRequest(
-      `${BASE_URL}?q=subject:${encodeURIComponent(category)}&key=${API_KEY}&maxResults=${maxResults}&orderBy=relevance`
-    );
-    
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
-    }
-    
+    const url = `${BASE_URL}?q=subject:${encodeURIComponent(category)}&key=${API_KEY}&maxResults=${maxResults}&orderBy=relevance`;
+    const response = await makeRateLimitedRequest(url);
     const data = await response.json();
     
     if (!data.items) {
@@ -203,6 +226,11 @@ export const fetchBooksByCategory = async (category: string, maxResults: number 
 };
 
 export const searchBooks = async (query: string, maxResults: number = 20): Promise<BookData[]> => {
+  if (!API_KEY) {
+    console.error('Google Books API key not found. Please check your .env file.');
+    return [];
+  }
+
   const cacheKey = `search-${query}-${maxResults}`;
   const cached = getCachedData(cacheKey);
   if (cached) {
@@ -210,14 +238,8 @@ export const searchBooks = async (query: string, maxResults: number = 20): Promi
   }
 
   try {
-    const response = await makeRateLimitedRequest(
-      `${BASE_URL}?q=${encodeURIComponent(query)}&key=${API_KEY}&maxResults=${maxResults}`
-    );
-    
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
-    }
-    
+    const url = `${BASE_URL}?q=${encodeURIComponent(query)}&key=${API_KEY}&maxResults=${maxResults}`;
+    const response = await makeRateLimitedRequest(url);
     const data = await response.json();
     
     if (!data.items) {
@@ -235,6 +257,11 @@ export const searchBooks = async (query: string, maxResults: number = 20): Promi
 };
 
 export const fetchPopularBooks = async (maxResults: number = 40): Promise<BookData[]> => {
+  if (!API_KEY) {
+    console.error('Google Books API key not found. Please check your .env file.');
+    return [];
+  }
+
   const cacheKey = `popular-${maxResults}`;
   const cached = getCachedData(cacheKey);
   if (cached) {
@@ -242,14 +269,8 @@ export const fetchPopularBooks = async (maxResults: number = 40): Promise<BookDa
   }
 
   try {
-    const response = await makeRateLimitedRequest(
-      `${BASE_URL}?q=bestseller&key=${API_KEY}&maxResults=${maxResults}&orderBy=relevance`
-    );
-    
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
-    }
-    
+    const url = `${BASE_URL}?q=bestseller&key=${API_KEY}&maxResults=${maxResults}&orderBy=relevance`;
+    const response = await makeRateLimitedRequest(url);
     const data = await response.json();
     
     if (!data.items) {
@@ -267,6 +288,11 @@ export const fetchPopularBooks = async (maxResults: number = 40): Promise<BookDa
 };
 
 export const fetchBooksByCategories = async (): Promise<Record<string, BookData[]>> => {
+  if (!API_KEY) {
+    console.error('Google Books API key not found. Please check your .env file.');
+    return {};
+  }
+
   const cacheKey = 'all-categories';
   const cached = getCachedData(cacheKey);
   if (cached) {
@@ -278,12 +304,13 @@ export const fetchBooksByCategories = async (): Promise<Record<string, BookData[
   // Process categories sequentially to avoid rate limiting
   for (const category of CATEGORIES) {
     try {
-      const books = await fetchBooksByCategory(category, 8); // Further reduced to 8
+      const books = await fetchBooksByCategory(category, 8);
       if (books.length > 0) {
-        booksByCategory[category.charAt(0).toUpperCase() + category.slice(1)] = books;
+        const categoryName = category.charAt(0).toUpperCase() + category.slice(1);
+        booksByCategory[categoryName] = books;
       }
-      // Small delay between category requests
-      await delay(800); // Increased delay between categories
+      // Delay between category requests
+      await delay(1500);
     } catch (error) {
       console.error(`Failed to fetch books for category ${category}:`, error);
       // Continue with other categories even if one fails
@@ -295,6 +322,11 @@ export const fetchBooksByCategories = async (): Promise<Record<string, BookData[
 };
 
 export const fetchFeaturedBooks = async (maxResults: number = 10): Promise<BookData[]> => {
+  if (!API_KEY) {
+    console.error('Google Books API key not found. Please check your .env file.');
+    return [];
+  }
+
   const cacheKey = `featured-${maxResults}`;
   const cached = getCachedData(cacheKey);
   if (cached) {
@@ -302,14 +334,8 @@ export const fetchFeaturedBooks = async (maxResults: number = 10): Promise<BookD
   }
 
   try {
-    const response = await makeRateLimitedRequest(
-      `${BASE_URL}?q=subject:fiction&key=${API_KEY}&maxResults=${Math.min(maxResults, 6)}&orderBy=relevance`
-    );
-    
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
-    }
-    
+    const url = `${BASE_URL}?q=subject:fiction&key=${API_KEY}&maxResults=${Math.min(maxResults, 10)}&orderBy=relevance`;
+    const response = await makeRateLimitedRequest(url);
     const data = await response.json();
     
     if (!data.items) {
@@ -327,6 +353,11 @@ export const fetchFeaturedBooks = async (maxResults: number = 10): Promise<BookD
 };
 
 export const fetchTrendingBooks = async (maxResults: number = 10): Promise<BookData[]> => {
+  if (!API_KEY) {
+    console.error('Google Books API key not found. Please check your .env file.');
+    return [];
+  }
+
   const cacheKey = `trending-${maxResults}`;
   const cached = getCachedData(cacheKey);
   if (cached) {
@@ -334,32 +365,30 @@ export const fetchTrendingBooks = async (maxResults: number = 10): Promise<BookD
   }
 
   try {
-    // Fetch popular/trending books using bestseller and popular queries
+    // Multiple queries to get diverse trending content
     const queries = [
       'bestseller+2024',
       'popular+fiction',
       'trending+books',
-      'new+york+times+bestseller'
+      'new+york+times+bestseller',
+      'goodreads+choice+awards'
     ];
     
     const allBooks: BookData[] = [];
     
     for (const query of queries) {
       try {
-        const response = await makeRateLimitedRequest(
-          `${BASE_URL}?q=${encodeURIComponent(query)}&key=${API_KEY}&maxResults=3&orderBy=relevance`
-        );
+        const url = `${BASE_URL}?q=${encodeURIComponent(query)}&key=${API_KEY}&maxResults=4&orderBy=relevance`;
+        const response = await makeRateLimitedRequest(url);
+        const data = await response.json();
         
-        if (response.ok) {
-          const data = await response.json();
-          if (data.items) {
-            const books = data.items.map(transformGoogleBook);
-            allBooks.push(...books);
-          }
+        if (data.items) {
+          const books = data.items.map(transformGoogleBook);
+          allBooks.push(...books);
         }
         
-        // Small delay between queries
-        await delay(600);
+        // Delay between queries
+        await delay(1000);
       } catch (error) {
         console.warn(`Failed to fetch books for query ${query}:`, error);
         continue;
@@ -379,4 +408,5 @@ export const fetchTrendingBooks = async (maxResults: number = 10): Promise<BookD
   }
 };
 
+// Export categories for external use
 export { CATEGORIES };

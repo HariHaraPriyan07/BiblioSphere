@@ -1,221 +1,219 @@
-import { motion } from 'framer-motion';
-import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/24/outline';
-import { useState, useRef } from 'react';
-import { BookData } from '../services/googleBooksApi';
+import { motion, AnimatePresence } from 'framer-motion';
+import { PlayIcon, PlusIcon, ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/24/solid';
+import { useState, useEffect } from 'react';
+import { BookData } from '../services/booksApi';
 
-interface TopTrendingBooksProps {
-  onBookClick?: (book: BookData) => void;
+interface HeroSectionProps {
+  featuredBooks: BookData[];
 }
 
-// Mock trending books data
-const trendingBooks: BookData[] = [
-  {
-    id: '1',
-    title: 'The Seven Husbands of Evelyn Hugo',
-    author: 'Taylor Jenkins Reid',
-    image: 'https://images.pexels.com/photos/1029141/pexels-photo-1029141.jpeg?auto=compress&cs=tinysrgb&w=400',
-    rating: 4.8,
-    category: 'Fiction',
-    description: 'A captivating novel about a reclusive Hollywood icon who finally decides to tell her story.',
-  },
-  {
-    id: '2',
-    title: 'Atomic Habits',
-    author: 'James Clear',
-    image: 'https://images.pexels.com/photos/1029141/pexels-photo-1029141.jpeg?auto=compress&cs=tinysrgb&w=400',
-    rating: 4.9,
-    category: 'Self Help',
-    description: 'An easy & proven way to build good habits & break bad ones.',
-  },
-  {
-    id: '3',
-    title: 'The Thursday Murder Club',
-    author: 'Richard Osman',
-    image: 'https://images.pexels.com/photos/1029141/pexels-photo-1029141.jpeg?auto=compress&cs=tinysrgb&w=400',
-    rating: 4.7,
-    category: 'Mystery',
-    description: 'Four unlikely friends meet weekly to investigate cold cases.',
-  },
-  {
-    id: '4',
-    title: 'Dune',
-    author: 'Frank Herbert',
-    image: 'https://images.pexels.com/photos/1029141/pexels-photo-1029141.jpeg?auto=compress&cs=tinysrgb&w=400',
-    rating: 4.6,
-    category: 'Science Fiction',
-    description: 'A stunning blend of adventure and mysticism, environmentalism and politics.',
-  },
-  {
-    id: '5',
-    title: 'The Midnight Library',
-    author: 'Matt Haig',
-    image: 'https://images.pexels.com/photos/1029141/pexels-photo-1029141.jpeg?auto=compress&cs=tinysrgb&w=400',
-    rating: 4.5,
-    category: 'Fiction',
-    description: 'Between life and death there is a library, and within that library, the shelves go on forever.',
-  },
-  {
-    id: '6',
-    title: 'Project Hail Mary',
-    author: 'Andy Weir',
-    image: 'https://images.pexels.com/photos/1029141/pexels-photo-1029141.jpeg?auto=compress&cs=tinysrgb&w=400',
-    rating: 4.8,
-    category: 'Science Fiction',
-    description: 'A lone astronaut must save the earth from disaster in this incredible new science-based thriller.',
-  },
-  {
-    id: '7',
-    title: 'The Silent Patient',
-    author: 'Alex Michaelides',
-    image: 'https://images.pexels.com/photos/1029141/pexels-photo-1029141.jpeg?auto=compress&cs=tinysrgb&w=400',
-    rating: 4.4,
-    category: 'Thriller',
-    description: 'A woman refuses to speak after allegedly murdering her husband.',
-  },
-  {
-    id: '8',
-    title: 'Educated',
-    author: 'Tara Westover',
-    image: 'https://images.pexels.com/photos/1029141/pexels-photo-1029141.jpeg?auto=compress&cs=tinysrgb&w=400',
-    rating: 4.7,
-    category: 'Biography',
-    description: 'A memoir about a young girl who, kept out of school, leaves her survivalist family.',
-  },
-];
+const HeroSection = ({ featuredBooks }: HeroSectionProps) => {
+  const [currentBookIndex, setCurrentBookIndex] = useState(0);
 
-const TopTrendingBooks = ({ onBookClick }: TopTrendingBooksProps) => {
-  const [showLeftArrow, setShowLeftArrow] = useState(false);
-  const [showRightArrow, setShowRightArrow] = useState(true);
-  const scrollRef = useRef<HTMLDivElement>(null);
+  // Auto-rotate carousel every 6 seconds
+  useEffect(() => {
+    if (featuredBooks.length === 0) return;
 
-  const scroll = (direction: 'left' | 'right') => {
-    if (!scrollRef.current) return;
-    
-    const scrollAmount = 400;
-    const newScrollLeft = scrollRef.current.scrollLeft + (direction === 'right' ? scrollAmount : -scrollAmount);
-    
-    scrollRef.current.scrollTo({
-      left: newScrollLeft,
-      behavior: 'smooth'
-    });
+    const interval = setInterval(() => {
+      setCurrentBookIndex((prevIndex) => 
+        (prevIndex + 1) % featuredBooks.length
+      );
+    }, 6000);
+
+    return () => clearInterval(interval);
+  }, [featuredBooks.length]);
+
+  // Manual navigation functions
+  const prevSlide = () => {
+    setCurrentBookIndex((prevIndex) => 
+      prevIndex === 0 ? featuredBooks.length - 1 : prevIndex - 1
+    );
   };
 
-  const handleScroll = () => {
-    if (!scrollRef.current) return;
-    
-    const { scrollLeft, scrollWidth, clientWidth } = scrollRef.current;
-    setShowLeftArrow(scrollLeft > 0);
-    setShowRightArrow(scrollLeft < scrollWidth - clientWidth - 10);
+  const nextSlide = () => {
+    setCurrentBookIndex((prevIndex) => 
+      (prevIndex + 1) % featuredBooks.length
+    );
   };
 
-  return (
-    <div className="relative group mb-12">
-      <motion.h2 
-        initial={{ opacity: 0, x: -20 }}
-        animate={{ opacity: 1, x: 0 }}
-        className="section-title px-4 sm:px-6 lg:px-8 mb-8"
-      >
-        Top Trending Books
-      </motion.h2>
-      
-      <div className="relative">
-        {/* Left Arrow */}
-        {showLeftArrow && (
-          <motion.button
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            whileHover={{ scale: 1.1 }}
-            whileTap={{ scale: 0.9 }}
-            onClick={() => scroll('left')}
-            className="scroll-indicator left-4 z-10"
-          >
-            <ChevronLeftIcon className="h-6 w-6" />
-          </motion.button>
-        )}
-
-        {/* Right Arrow */}
-        {showRightArrow && (
-          <motion.button
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            whileHover={{ scale: 1.1 }}
-            whileTap={{ scale: 0.9 }}
-            onClick={() => scroll('right')}
-            className="scroll-indicator right-4 z-10"
-          >
-            <ChevronRightIcon className="h-6 w-6" />
-          </motion.button>
-        )}
-
-        {/* Books Container */}
-        <div
-          ref={scrollRef}
-          onScroll={handleScroll}
-          className="flex gap-4 overflow-x-auto scrollbar-hide momentum-scroll px-4 sm:px-6 lg:px-8 pb-4"
-        >
-          {trendingBooks.map((book, index) => (
+  if (featuredBooks.length === 0) {
+    return (
+      <div className="relative h-[70vh] min-h-[500px] overflow-hidden bg-gradient-to-r from-purple-900 to-pink-900">
+        <div className="relative z-10 h-full flex items-center">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
             <motion.div
-              key={book.id}
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: index * 0.1 }}
-              whileHover={{ y: -8, scale: 1.02 }}
-              onClick={() => onBookClick?.(book)}
-              className="group relative netflix-card min-w-[200px] cursor-pointer"
+              className="max-w-2xl text-center mx-auto"
             >
-              {/* Ranking Badge */}
-              <div className="absolute -left-4 top-4 z-20">
-                <div className="relative">
-                  {/* Large Number */}
-                  <div className="text-6xl font-black text-white drop-shadow-2xl" style={{
-                    WebkitTextStroke: '3px #000',
-                    textShadow: '4px 4px 0px #000, -1px -1px 0px #000, 1px -1px 0px #000, -1px 1px 0px #000'
-                  }}>
-                    {index + 1}
-                  </div>
-                </div>
-              </div>
-
-              {/* Book Cover */}
-              <div className="aspect-[3/4] overflow-hidden rounded-xl">
-                <motion.img
-                  src={book.image}
-                  alt={book.title}
-                  className="w-full h-full object-cover contrast-105 saturate-110 transition-transform duration-700 group-hover:scale-110"
-                  whileHover={{ scale: 1.1 }}
-                  onError={(e) => {
-                    const target = e.target as HTMLImageElement;
-                    target.src = 'https://images.pexels.com/photos/1029141/pexels-photo-1029141.jpeg?auto=compress&cs=tinysrgb&w=400';
-                  }}
-                />
-                
-                {/* Hover Overlay */}
-                <div className="hover-overlay">
-                  <div className="space-y-2">
-                    <h3 className="book-title text-white line-clamp-2 text-sm font-bold">
-                      {book.title}
-                    </h3>
-                    <p className="book-author text-xs">{book.author}</p>
-                    <div className="flex items-center gap-2">
-                      <div className="flex items-center gap-1">
-                        <span className="text-yellow-400 text-xs">★</span>
-                        <span className="text-white text-xs font-medium">{book.rating}</span>
-                      </div>
-                      <span className="px-2 py-1 bg-purple-500/30 text-purple-300 text-xs rounded-full backdrop-blur-sm">
-                        #{index + 1}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <h1 className="text-5xl md:text-6xl lg:text-7xl font-bold text-white mb-6 leading-tight">
+                Welcome to BiblioSphere
+              </h1>
+              <p className="text-xl text-gray-200 mb-8">
+                Discover your next favorite book from millions of titles
+              </p>
             </motion.div>
-          ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const featuredBook = featuredBooks[currentBookIndex];
+
+  return (
+    <div className="relative h-[80vh] min-h-[600px] overflow-hidden">
+      {/* Background Image */}
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={currentBookIndex}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.8 }}
+          className="absolute inset-0 bg-cover bg-center bg-no-repeat contrast-105 saturate-110"
+          style={{
+            backgroundImage: `linear-gradient(to right, rgba(0,0,0,0.9), rgba(0,0,0,0.3)), url(${featuredBook.image})`
+          }}
+        />
+      </AnimatePresence>
+      
+      {/* Content */}
+      <div className="relative z-10 h-full flex items-center">
+        {/* Manual Navigation - Left Arrow */}
+        {featuredBooks.length > 1 && (
+          <motion.button
+            onClick={prevSlide}
+            whileHover={{ scale: 1.1, backgroundColor: 'rgba(0, 0, 0, 0.6)' }}
+            whileTap={{ scale: 0.9 }}
+            className="scroll-indicator left-6 z-20 p-4"
+          >
+            <ChevronLeftIcon className="w-8 h-8" />
+          </motion.button>
+        )}
+
+        {/* Manual Navigation - Right Arrow */}
+        {featuredBooks.length > 1 && (
+          <motion.button
+            onClick={nextSlide}
+            whileHover={{ scale: 1.1, backgroundColor: 'rgba(0, 0, 0, 0.6)' }}
+            whileTap={{ scale: 0.9 }}
+            className="scroll-indicator right-6 z-20 p-4"
+          >
+            <ChevronRightIcon className="w-8 h-8" />
+          </motion.button>
+        )}
+
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={currentBookIndex}
+              initial={{ opacity: 0, x: -50 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 50 }}
+              transition={{ duration: 0.8 }}
+              className="max-w-2xl"
+            >
+              <motion.h1 
+                className="hero-title text-white mb-6"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.8, delay: 0.2 }}
+              >
+                {featuredBook.title}
+              </motion.h1>
+              
+              <motion.p 
+                className="text-xl text-gray-200 mb-4 font-serif"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.8, delay: 0.4 }}
+              >
+                by {featuredBook.author}
+              </motion.p>
+              
+              <motion.p 
+                className="text-lg text-gray-300 mb-10 leading-relaxed max-w-2xl"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.8, delay: 0.6 }}
+              >
+                {featuredBook.description && featuredBook.description.length > 200 
+                  ? featuredBook.description.substring(0, 200) + '...' 
+                  : featuredBook.description || 'Discover this amazing book and dive into a world of imagination.'}
+              </motion.p>
+
+              <motion.div 
+                className="flex flex-col sm:flex-row gap-4"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.8, delay: 0.8 }}
+              >
+                {featuredBook.previewLink ? (
+                  <motion.a
+                    href={featuredBook.previewLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                    className="btn-primary flex items-center gap-3 text-lg"
+                  >
+                    <PlayIcon className="h-6 w-6" />
+                    Read Now
+                  </motion.a>
+                ) : (
+                  <motion.button
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                    className="btn-primary flex items-center gap-3 text-lg opacity-50 cursor-not-allowed"
+                    disabled
+                  >
+                    <PlayIcon className="h-6 w-6" />
+                    Read Now
+                  </motion.button>
+                )}
+                
+                <motion.button
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                  className="btn-secondary flex items-center gap-3 text-lg"
+                >
+                  <PlusIcon className="h-6 w-6" />
+                  Add to Library
+                </motion.button>
+              </motion.div>
+            </motion.div>
+          </AnimatePresence>
+
+          {/* Enhanced Progress Indicators */}
+          <div className="absolute bottom-8 left-1/2 transform -translate-x-1/2 flex gap-3 z-20">
+            {featuredBooks.map((_, index) => (
+              <motion.button
+                key={index}
+                onClick={() => setCurrentBookIndex(index)}
+                whileHover={{ scale: 1.2 }}
+                whileTap={{ scale: 0.8 }}
+                className={`relative overflow-hidden rounded-full transition-all duration-500 ${
+                  index === currentBookIndex 
+                    ? 'w-12 h-3 bg-white shadow-glow' 
+                    : 'w-3 h-3 bg-white/50 hover:bg-white/70'
+                }`}
+              >
+                {index === currentBookIndex && (
+                  <motion.div
+                    className="absolute inset-0 bg-gradient-to-r from-purple-400 to-pink-400"
+                    initial={{ width: 0 }}
+                    animate={{ width: '100%' }}
+                    transition={{ duration: 6, ease: 'linear' }}
+                  />
+                )}
+              </motion.button>
+            ))}
+          </div>
         </div>
       </div>
     </div>
   );
 };
 
-export default TopTrendingBooks;
+export default HeroSection;

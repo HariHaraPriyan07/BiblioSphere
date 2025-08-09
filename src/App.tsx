@@ -5,7 +5,7 @@ import HeroSection from './components/HeroSection';
 import BookRow from './components/BookRow';
 import BookGrid from './components/BookGrid';
 import CategoryFilter from './components/CategoryFilter';
-import Chatbot from './components/Chatbot';
+import Chatbot from './components/ChatBot';
 import BookModal from './components/BookModal';
 import LoadingSpinner from './components/LoadingSpinner';
 import SubscriptionPlans from './components/SubscriptionPlans';
@@ -14,7 +14,7 @@ import TrendingNow from './components/TrendingNow';
 import Footer from './components/Footer';
 import { AuthProvider } from './hooks/useAuth.tsx';
 import { ThemeProvider } from './hooks/useTheme.tsx';
-import { BookData, fetchBooksByCategories, searchBooks, fetchFeaturedBooks } from './services/googleBooksApi';
+import { BookData, fetchBooksByCategories, searchBooks, fetchFeaturedBooks } from './services/booksApi.ts';
 
 function App() {
   const [searchQuery, setSearchQuery] = useState('');

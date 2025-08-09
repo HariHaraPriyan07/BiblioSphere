@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion';
 import BookCard from './BookCard';
-import { BookData } from '../services/googleBooksApi';
+import { BookData } from '../services/booksApi';
 
 interface BookGridProps {
   books: BookData[];
